@@ -1,0 +1,41 @@
+{
+  "name": "inoto-cli",
+  "version": "1.0.0",
+  "description": "Inoto CLI Tools - Developer tooling for Inoto programming language",
+  "main": "dist/index.js",
+  "bin": {
+    "inoto": "dist/index.js",
+    "mexp": "dist/mexp.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "test": "jest",
+    "lint": "eslint src/**/*.ts"
+  },
+  "keywords": [
+    "inoto",
+    "cli",
+    "compiler",
+    "runtime",
+    "package-manager"
+  ],
+  "author": "Inoto Language Team",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^11.0.0",
+    "chalk": "^4.1.2",
+    "fs-extra": "^11.1.1",
+    "path": "^0.12.7",
+    "child_process": "^1.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/fs-extra": "^11.0.1",
+    "typescript": "^5.0.0",
+    "ts-node": "^10.9.1",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0"
+  }
+}

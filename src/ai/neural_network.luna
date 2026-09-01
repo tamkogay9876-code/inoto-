@@ -1,0 +1,160 @@
+// Inoto AI Data & Training File (.luna)
+// Contains model architecture, training data, and AI weight matrices
+
+use cysal_async;
+use cysal_hal;
+
+struct NeuralLayer {
+    hyper_pointer weights;
+    hyper_pointer biases;
+    uint32 input_size;
+    uint32 output_size;
+    string activation_function;
+}
+
+struct NeuralNetwork {
+    NeuralLayer[] layers;
+    hyper_pointer training_data;
+    uint32 batch_size;
+    float learning_rate;
+}
+
+func create_neural_network(uint32[] layer_sizes) -> NeuralNetwork {
+    NeuralNetwork network;
+    network.layers = allocate_array(layer_sizes.length - 1);
+    network.learning_rate = 0.001f;
+    network.batch_size = 32;
+    
+    // Initialize each layer
+    for (uint32 i = 0; i < layer_sizes.length - 1; i++) {
+        NeuralLayer layer;
+        layer.input_size = layer_sizes[i];
+        layer.output_size = layer_sizes[i + 1];
+        
+        // Allocate weight matrix
+        uint32 weight_count = layer.input_size * layer.output_size;
+        layer.weights = allocate_deterministic(weight_count * sizeof(float));
+        
+        // Initialize weights with Xavier initialization
+        initialize_weights_xavier(layer.weights, layer.input_size, layer.output_size);
+        
+        // Allocate bias vector
+        layer.biases = allocate_deterministic(layer.output_size * sizeof(float));
+        initialize_zeros(layer.biases, layer.output_size);
+        
+        layer.activation_function = "relu";
+        network.layers[i] = layer;
+    }
+    
+    return network;
+}
+
+func initialize_weights_xavier(hyper_pointer weights, uint32 input_size, 
+                             uint32 output_size) -> void {
+    float scale = sqrt(2.0f / (input_size + output_size));
+    
+    for (uint32 i = 0; i < input_size * output_size; i++) {
+        float random = generate_random_float();
+        write_float(weights + i * sizeof(float), random * scale);
+    }
+}
+
+func forward_pass(NeuralNetwork network, hyper_pointer input) -> hyper_pointer {
+    hyper_pointer current_input = input;
+    
+    for (uint32 i = 0; i < network.layers.length; i++) {
+        NeuralLayer layer = network.layers[i];
+        
+        // Matrix multiplication: input * weights + biases
+        hyper_pointer output = allocate_deterministic(layer.output_size * sizeof(float));
+        
+        matrix_multiply_vector(
+            current_input, 
+            layer.weights, 
+            layer.input_size, 
+            layer.output_size, 
+            output
+        );
+        
+        // Add biases
+        vector_add(output, layer.biases, layer.output_size);
+        
+        // Apply activation function
+        apply_activation(output, layer.output_size, layer.activation_function);
+        
+        current_input = output;
+    }
+    
+    return current_input;
+}
+
+func matrix_multiply_vector(hyper_pointer vector, hyper_pointer matrix, 
+                          uint32 vector_size, uint32 output_size, 
+                          hyper_pointer result) -> void {
+    // Use GPU acceleration if available
+    if (cysal_hal.gpu_available()) {
+        gpu_matrix_multiply_vector(vector, matrix, vector_size, output_size, result);
+    } else {
+        cpu_matrix_multiply_vector(vector, matrix, vector_size, output_size, result);
+    }
+}
+
+func cpu_matrix_multiply_vector(hyper_pointer vector, hyper_pointer matrix, 
+                                uint32 vector_size, uint32 output_size, 
+                                hyper_pointer result) -> void {
+    for (uint32 i = 0; i < output_size; i++) {
+        float sum = 0.0f;
+        for (uint32 j = 0; j < vector_size; j++) {
+            float vec_val = read_float(vector + j * sizeof(float));
+            float mat_val = read_float(matrix + (i * vector_size + j) * sizeof(float));
+            sum += vec_val * mat_val;
+        }
+        write_float(result + i * sizeof(float), sum);
+    }
+}
+
+func apply_activation(hyper_pointer data, uint32 size, string activation) -> void {
+    for (uint32 i = 0; i < size; i++) {
+        float value = read_float(data + i * sizeof(float));
+        float result;
+        
+        if (activation == "relu") {
+            result = value > 0 ? value : 0;
+        } else if (activation == "sigmoid") {
+            result = 1.0f / (1.0f + exp(-value));
+        } else if (activation == "tanh") {
+            result = tanh(value);
+        }
+        
+        write_float(data + i * sizeof(float), result);
+    }
+}
+
+func train_network(NeuralNetwork network, hyper_pointer training_data, 
+                  uint32 epochs) -> void {
+    for (uint32 epoch = 0; epoch < epochs; epoch++) {
+        // Process training data in batches
+        uint32 batch_count = training_data.length / network.batch_size;
+        
+        for (uint32 batch = 0; batch < batch_count; batch++) {
+            hyper_pointer batch_data = training_data + batch * network.batch_size;
+            
+            // Forward pass
+            hyper_pointer predictions = forward_pass(network, batch_data);
+            
+            // Calculate loss
+            hyper_pointer loss = calculate_loss(predictions, batch_data);
+            
+            // Backward pass (gradient descent)
+            backward_pass(network, loss);
+            
+            // Update weights
+            update_weights(network, network.learning_rate);
+        }
+        
+        // Print progress
+        if (epoch % 10 == 0) {
+            print("Epoch ", epoch, " completed");
+        }
+    }
+}

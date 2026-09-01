@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Site BuildName="(empty)"
+	BuildStamp="20260831-1444-Experimental"
+	Name="(empty)"
+	Generator="ctest-4.4.3"
+	CompilerName=""
+	CompilerVersion=""
+	OSName="Windows"
+	Hostname="HackerX"
+	OSRelease="10.0.26200"
+	OSVersion="Windows 10"
+	OSPlatform="AMD64"
+	Is64Bits="1"
+	VendorString="AuthenticAMD"
+	VendorID="Advanced Micro Devices"
+	FamilyID="15"
+	ModelID="0"
+	ModelName="AMD Ryzen 7 5700G with Radeon Graphics"
+	ProcessorCacheSize="64"
+	NumberOfLogicalCPU="16"
+	NumberOfPhysicalCPU="8"
+	TotalVirtualMemory="2048"
+	TotalPhysicalMemory="15764"
+	LogicalProcessorsPerPhysical="2"
+	ProcessorClockFrequency="3801.000000"
+	>
+	<Testing>
+		<StartDateTime>Sep 01 09:59 SE Asia Standard Time</StartDateTime>
+		<StartTestTime>1788231547</StartTestTime>
+		<TestList/>
+		<EndDateTime>Sep 01 09:59 SE Asia Standard Time</EndDateTime>
+		<EndTestTime>1788231547</EndTestTime>
+		<ElapsedMinutes>0</ElapsedMinutes>
+	</Testing>
+</Site>

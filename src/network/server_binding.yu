@@ -1,0 +1,171 @@
+// Inoto Port & Server Binding File (.yu)
+// Manages Runtime Localhost streams and network ports
+// Must be combined with .ui to launch native web applications
+
+use cysal_async;
+use cysal_packet;
+use cysal_hal;
+
+struct ServerConfig {
+    uint16 port;
+    string host;
+    uint32 max_connections;
+    bool enable_ssl;
+    hyper_pointer ssl_certificate;
+}
+
+struct ClientConnection {
+    hyper_pointer socket;
+    string client_address;
+    uint64 connection_time;
+    bool is_authenticated;
+}
+
+func initialize_server(ServerConfig config) -> void {
+    // Create server socket
+    hyper_pointer server_socket = cysal_hal.create_server_socket(
+        config.host, 
+        config.port, 
+        config.max_connections
+    );
+    
+    // Configure SSL if enabled
+    if (config.enable_ssl) {
+        cysal_hal.configure_ssl(server_socket, config.ssl_certificate);
+    }
+    
+    // Start async server loop
+    cysal_async.start_server_loop(server_socket, handle_client_connection);
+}
+
+func handle_client_connection(hyper_pointer client_socket) -> void {
+    ClientConnection connection;
+    connection.socket = client_socket;
+    connection.client_address = cysal_hal.get_client_address(client_socket);
+    connection.connection_time = get_hardware_timestamp();
+    connection.is_authenticated = false;
+    
+    // Send welcome message
+    string welcome = "Welcome to Inoto Server\n";
+    cysal_hal.send_data(client_socket, welcome);
+    
+    // Handle client requests
+    while (true) {
+        NetworkPacket request = cysal_packet.receive_packet(client_socket);
+        
+        if (request.length == 0) {
+            break; // Client disconnected
+        }
+        
+        // Process request
+        NetworkPacket response = process_request(request, connection);
+        
+        // Send response
+        cysal_hal.send_packet(client_socket, response);
+    }
+    
+    // Cleanup
+    cysal_hal.close_socket(client_socket);
+}
+
+func process_request(NetworkPacket request, ClientConnection connection) -> NetworkPacket {
+    // Parse HTTP request
+    string request_str = read_string(request.raw_data, request.length);
+    
+    // Check authentication
+    if (!connection.is_authenticated) {
+        if (contains(request_str, "Authorization")) {
+            connection.is_authenticated = authenticate_request(request_str);
+        }
+        
+        if (!connection.is_authenticated) {
+            return create_error_response(401, "Unauthorized");
+        }
+    }
+    
+    // Route request based on method and path
+    if (starts_with(request_str, "GET")) {
+        return handle_get_request(request_str);
+    } else if (starts_with(request_str, "POST")) {
+        return handle_post_request(request_str, request);
+    } else if (starts_with(request_str, "PUT")) {
+        return handle_put_request(request_str, request);
+    }
+    
+    return create_error_response(405, "Method Not Allowed");
+}
+
+func handle_get_request(string request) -> NetworkPacket {
+    // Extract path from request
+    string path = extract_path(request);
+    
+    // Serve static files or API responses
+    if (path == "/") {
+        string response = "HTTP/1.1 200 OK\nContent-Type: text/html\n\n" +
+                         "<html><body>Inoto Server Running</body></html>";
+        return create_response(response);
+    } else if (path == "/api/status") {
+        string status = get_system_status();
+        string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" + status;
+        return create_response(response);
+    }
+    
+    return create_error_response(404, "Not Found");
+}
+
+func handle_post_request(string request, NetworkPacket packet) -> NetworkPacket {
+    // Extract path and body
+    string path = extract_path(request);
+    string body = extract_body(packet);
+    
+    // Handle different POST endpoints
+    if (path == "/api/compile") {
+        return handle_compile_request(body);
+    } else if (path == "/api/execute") {
+        return handle_execute_request(body);
+    }
+    
+    return create_error_response(404, "Not Found");
+}
+
+func create_response(string content) -> NetworkPacket {
+    NetworkPacket response;
+    response.raw_data = allocate_deterministic(content.length);
+    response.length = content.length;
+    response.protocol = IPPROTO_TCP;
+    
+    memory_copy(response.raw_data, content, content.length);
+    
+    return response;
+}
+
+func create_error_response(uint32 code, string message) -> NetworkPacket {
+    string error_content = "HTTP/1.1 " + code + " " + message + "\n" +
+                          "Content-Type: text/plain\n\n" + message;
+    
+    return create_response(error_content);
+}
+
+func authenticate_request(string request) -> bool {
+    // Extract authorization header
+    string auth_header = extract_header(request, "Authorization");
+    
+    // Validate credentials (implementation would use secure comparison)
+    if (auth_header == "Bearer inoto-secret-key") {
+        return true;
+    }
+    
+    return false;
+}
+
+func get_system_status() -> string {
+    // Gather system information
+    uint32 cpu_usage = cysal_telemetry.get_cpu_usage();
+    uint32 memory_usage = cysal_telemetry.get_memory_usage();
+    uint32 uptime = cysal_telemetry.get_uptime();
+    
+    // Format as JSON
+    return "{\"cpu_usage\": " + cpu_usage + ", " +
+           "\"memory_usage\": " + memory_usage + ", " +
+           "\"uptime\": " + uptime + "}";
+}

@@ -1,0 +1,103 @@
+// Inoto Cyber Security File (.dd)
+// Network security programming for raw packet processing, 
+// low-level socket manipulation, and data encryption
+
+use cysal_packet;
+use cysal_crypto;
+use cysal_hal;
+
+struct NetworkPacket {
+    hyper_pointer raw_data;
+    uint32 length;
+    uint32 protocol;
+    uint64 timestamp;
+}
+
+struct PortScanResult {
+    uint16 port;
+    bool is_open;
+    string service;
+    uint32 latency_ms;
+}
+
+func scan_port_target(string target_ip, uint16 port) -> PortScanResult {
+    PortScanResult result = {port: port, is_open: false};
+    
+    // Create raw socket for port probing
+    hyper_pointer socket = cysal_hal.create_raw_socket(SOCK_RAW, IPPROTO_TCP);
+    
+    // Build TCP SYN packet
+    NetworkPacket syn_packet = build_syn_packet(target_ip, port);
+    
+    // Send packet and measure latency
+    uint64 start_time = get_hardware_timestamp();
+    cysal_hal.send_packet(socket, syn_packet);
+    
+    // Wait for response with timeout
+    NetworkPacket response = cysal_packet.wait_for_response(socket, 5000);
+    uint64 end_time = get_hardware_timestamp();
+    
+    result.latency_ms = (end_time - start_time) / 1000;
+    
+    // Analyze response
+    if (response.length > 0) {
+        result.is_open = true;
+        result.service = identify_service(response);
+    }
+    
+    cysal_hal.close_socket(socket);
+    return result;
+}
+
+func build_syn_packet(string target_ip, uint16 port) -> NetworkPacket {
+    // Build TCP SYN packet for port scanning
+    NetworkPacket packet;
+    packet.raw_data = allocate_deterministic(64);
+    packet.protocol = IPPROTO_TCP;
+    
+    // TCP header construction
+    hyper_pointer tcp_header = packet.raw_data;
+    write_uint16(tcp_header + 0, 12345);      // Source port
+    write_uint16(tcp_header + 2, port);      // Destination port
+    write_uint32(tcp_header + 4, 0x12345678); // Sequence number
+    write_uint32(tcp_header + 8, 0);         // Acknowledgment number
+    write_uint8(tcp_header + 12, 0x50);      // Header length
+    write_uint8(tcp_header + 13, 0x02);      // SYN flag
+    write_uint16(tcp_header + 14, 65535);   // Window size
+    write_uint16(tcp_header + 16, 0);       // Checksum (placeholder)
+    write_uint16(tcp_header + 18, 0);       // Urgent pointer
+    
+    packet.length = 20; // TCP header size
+    return packet;
+}
+
+func identify_service(NetworkPacket response) -> string {
+    // Service identification based on response patterns
+    if (response.protocol == IPPROTO_TCP) {
+        hyper_pointer payload = response.raw_data + 20;
+        
+        // Check for common service signatures
+        if (match_string(payload, "SSH")) return "SSH";
+        if (match_string(payload, "HTTP")) return "HTTP";
+        if (match_string(payload, "FTP")) return "FTP";
+    }
+    
+    return "UNKNOWN";
+}
+
+func encrypt_packet(NetworkPacket packet, hyper_pointer key) -> NetworkPacket {
+    // Encrypt packet using CYSAL-Crypto
+    NetworkPacket encrypted;
+    encrypted.raw_data = allocate_deterministic(packet.length + 16);
+    encrypted.length = packet.length + 16;
+    encrypted.protocol = packet.protocol;
+    
+    cysal_crypto.encrypt_aes256(
+        packet.raw_data, 
+        packet.length, 
+        key, 
+        encrypted.raw_data
+    );
+    
+    return encrypted;
+}

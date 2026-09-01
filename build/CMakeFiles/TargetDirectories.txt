@@ -1,0 +1,5 @@
+F:/note/COLLage/inoto/build/CMakeFiles/inotoc.dir
+F:/note/COLLage/inoto/build/CMakeFiles/RUN_TESTS.dir
+F:/note/COLLage/inoto/build/CMakeFiles/INSTALL.dir
+F:/note/COLLage/inoto/build/CMakeFiles/ALL_BUILD.dir
+F:/note/COLLage/inoto/build/CMakeFiles/ZERO_CHECK.dir

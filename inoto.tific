@@ -1,0 +1,114 @@
+@echo off
+REM Inoto Package Launcher (.tific)
+REM Self-extracting launcher that creates project folder and builds
+
+setlocal enabledelayedexpansion
+
+REM Display welcome message
+echo ========================================
+echo    Inoto Package Launcher
+echo ========================================
+echo.
+echo This .tific file contains Inoto project files
+echo and will extract them to a location of your choice.
+echo.
+
+REM Ask for installation path
+echo Where do we create the folder? It will be named "project".
+set /p INSTALL_PATH="Enter path (or press Enter for current directory): "
+
+if "%INSTALL_PATH%"=="" (
+    set INSTALL_PATH=%CD%
+)
+
+REM Create project directory
+set PROJECT_DIR=%INSTALL_PATH%\project
+echo.
+echo Creating project folder at: %PROJECT_DIR%
+mkdir "%PROJECT_DIR%" 2>nul
+if errorlevel 1 (
+    echo ERROR: Failed to create project directory
+    echo Please check the path and try again
+    pause
+    exit /b 1
+)
+
+REM Extract embedded files (simulated - in real implementation, files would be embedded)
+echo Extracting project files...
+xcopy /E /I /Y src "%PROJECT_DIR%\src" >nul 2>&1
+xcopy /E /I /Y libs "%PROJECT_DIR%\libs" >nul 2>&1
+xcopy /E /I /Y config "%PROJECT_DIR%\config" >nul 2>&1
+xcopy /E /I /Y docs "%PROJECT_DIR%\docs" >nul 2>&1
+copy .no "%PROJECT_DIR%\.no" >nul 2>&1
+
+echo Project files extracted successfully!
+echo.
+
+REM Ask if user wants to build now
+echo Do you want to build it right now? (y/n)
+set /p BUILD_CHOICE="Enter choice: "
+
+if /i "%BUILD_CHOICE%"=="y" (
+    echo.
+    echo Starting build process...
+    echo This will run: inoto build dev
+    echo.
+    
+    REM Change to project directory
+    cd /d "%PROJECT_DIR%"
+    
+    REM Run inoto build dev
+    inoto build dev
+    
+    REM Check build result
+    if errorlevel 1 (
+        echo.
+        echo ========================================
+        echo BUILD FAILED
+        echo ========================================
+        echo.
+        echo The automatic build encountered errors.
+        echo To build manually, follow these steps:
+        echo.
+        echo 1. Install Node.js if not already installed
+        echo    Download from: https://nodejs.org/
+        echo.
+        echo 2. Install Inoto development tools
+        echo    npm install -g inoto-cli
+        echo.
+        echo 3. Setup Inoto environment
+        echo    inoto setup
+        echo.
+        echo 4. Navigate to project directory
+        echo    cd "%PROJECT_DIR%"
+        echo.
+        echo 5. Build the project
+        echo    inoto build dev
+        echo.
+        echo Common build targets: .exe, .apk, .ipa, .del, etc.
+        echo.
+    ) else (
+        echo.
+        echo ========================================
+        echo BUILD SUCCESSFUL
+        echo ========================================
+        echo.
+        echo Project has been built successfully!
+        echo Output files are in: %PROJECT_DIR%\dist
+        echo.
+    )
+) else (
+    echo.
+    echo Build skipped. You can build later by running:
+    echo cd "%PROJECT_DIR%"
+    echo inoto build dev
+    echo.
+)
+
+REM Final message
+echo ========================================
+echo Project setup complete!
+echo Project location: %PROJECT_DIR%
+echo ========================================
+echo.
+pause

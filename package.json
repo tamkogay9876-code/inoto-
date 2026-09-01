@@ -1,0 +1,8 @@
+{
+  "name": "inoto",
+  "version": "1.0.0",
+  "description": "Inoto project",
+  "main": "src/core/main.ki",
+  "dependencies": {},
+  "devDependencies": {}
+}

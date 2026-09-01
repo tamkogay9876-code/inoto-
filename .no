@@ -1,0 +1,56 @@
+# Inoto Ignore Matrix File (.no)
+# Specifies rules for ignoring directories/files during build to reduce .ino file size
+
+# Build outputs
+build/
+dist/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+
+# Development files
+.git/
+.gitignore
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Documentation (optional - remove if docs should be included)
+docs/
+*.md
+!README.md
+
+# Test files
+tests/
+*.test
+*.spec
+
+# Temporary files
+temp/
+tmp/
+*.tmp
+*.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large assets (uncomment if not needed)
+# assets/
+# media/
+# textures/
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Dependency caches
+node_modules/
+.cache/
+.parcel-cache/

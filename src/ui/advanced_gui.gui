@@ -1,0 +1,171 @@
+// Inoto Advanced Graphic UI File (.gui)
+// Advanced GUI supporting complex graphics, dynamic effects, and rendering layers
+
+use e_craft_custom;
+use cysal_hal;
+
+struct RenderContext {
+    hyper_pointer gpu_context;
+    uint32 width;
+    uint32 height;
+    float frame_rate;
+    bool vsync_enabled;
+}
+
+struct ParticleSystem {
+    hyper_pointer particles;
+    uint32 particle_count;
+    float emission_rate;
+    float lifetime;
+}
+
+struct ShaderProgram {
+    hyper_pointer vertex_shader;
+    hyper_pointer fragment_shader;
+    hyper_pointer uniform_buffer;
+}
+
+func initialize_render_context(uint32 width, uint32 height) -> RenderContext {
+    RenderContext context;
+    
+    // Initialize GPU context via hardware abstraction layer
+    context.gpu_context = cysal_hal.init_gpu_context(width, height);
+    context.width = width;
+    context.height = height;
+    context.frame_rate = 60.0f;
+    context.vsync_enabled = true;
+    
+    // Set up rendering pipeline
+    setup_render_pipeline(context.gpu_context);
+    
+    return context;
+}
+
+func setup_render_pipeline(hyper_pointer gpu_context) -> void {
+    // Configure rendering pipeline for advanced graphics
+    e_craft_custom.set_render_mode(gpu_context, RENDER_MODE_FORWARD);
+    e_craft_custom.enable_depth_test(gpu_context, true);
+    e_craft_custom.enable_blending(gpu_context, true);
+    
+    // Set blend mode for transparency
+    e_craft_custom.set_blend_mode(
+        gpu_context, 
+        BLEND_SRC_ALPHA, 
+        BLEND_ONE_MINUS_SRC_ALPHA
+    );
+}
+
+func create_particle_system(uint32 max_particles) -> ParticleSystem {
+    ParticleSystem system;
+    
+    system.particle_count = max_particles;
+    system.emission_rate = 100.0f;
+    system.lifetime = 2.0f;
+    
+    // Allocate particle buffer
+    uint32 particle_size = sizeof(Particle) * max_particles;
+    system.particles = allocate_deterministic(particle_size);
+    
+    // Initialize particle system on GPU
+    e_craft_custom.init_particle_system(
+        system.particles, 
+        max_particles, 
+        GPU_BUFFER_DYNAMIC
+    );
+    
+    return system;
+}
+
+struct Particle {
+    float position_x;
+    float position_y;
+    float position_z;
+    float velocity_x;
+    float velocity_y;
+    float velocity_z;
+    float life;
+    float size;
+    uint32 color;
+}
+
+func update_particles(ParticleSystem system, float delta_time) -> void {
+    for (uint32 i = 0; i < system.particle_count; i++) {
+        hyper_pointer particle = system.particles + i * sizeof(Particle);
+        
+        // Read current particle data
+        float pos_x = read_float(particle + offsetof(Particle, position_x));
+        float pos_y = read_float(particle + offsetof(Particle, position_y));
+        float vel_x = read_float(particle + offsetof(Particle, velocity_x));
+        float vel_y = read_float(particle + offsetof(Particle, velocity_y));
+        float life = read_float(particle + offsetof(Particle, life));
+        
+        // Update position
+        pos_x += vel_x * delta_time;
+        pos_y += vel_y * delta_time;
+        
+        // Update life
+        life -= delta_time;
+        
+        // Respawn dead particles
+        if (life <= 0) {
+            respawn_particle(particle);
+        }
+        
+        // Write updated data
+        write_float(particle + offsetof(Particle, position_x), pos_x);
+        write_float(particle + offsetof(Particle, position_y), pos_y);
+        write_float(particle + offsetof(Particle, life), life);
+    }
+}
+
+func respawn_particle(hyper_pointer particle) -> void {
+    // Reset particle to emitter position with random velocity
+    write_float(particle + offsetof(Particle, position_x), 0.0f);
+    write_float(particle + offsetof(Particle, position_y), 0.0f);
+    write_float(particle + offsetof(Particle, position_z), 0.0f);
+    
+    float angle = generate_random_float() * 6.28318f; // 2π
+    float speed = generate_random_float() * 100.0f;
+    
+    write_float(particle + offsetof(Particle, velocity_x), cos(angle) * speed);
+    write_float(particle + offsetof(Particle, velocity_y), sin(angle) * speed);
+    write_float(particle + offsetof(Particle, velocity_z), generate_random_float() * 50.0f);
+    
+    write_float(particle + offsetof(Particle, life), 2.0f);
+    write_float(particle + offsetof(Particle, size), generate_random_float() * 5.0f + 2.0f);
+}
+
+func create_shader_program(string vertex_src, string fragment_src) -> ShaderProgram {
+    ShaderProgram program;
+    
+    // Compile shaders
+    program.vertex_shader = e_craft_custom.compile_shader(SHADER_VERTEX, vertex_src);
+    program.fragment_shader = e_craft_custom.compile_shader(SHADER_FRAGMENT, fragment_src);
+    
+    // Link program
+    hyper_pointer shader_program = e_craft_custom.link_program(
+        program.vertex_shader, 
+        program.fragment_shader
+    );
+    
+    // Create uniform buffer
+    program.uniform_buffer = allocate_deterministic(256);
+    
+    return program;
+}
+
+func render_frame(RenderContext context, ParticleSystem particles, 
+                 ShaderProgram shader) -> void {
+    // Clear screen
+    e_craft_custom.clear_screen(context.gpu_context, 0x1a1a2e);
+    
+    // Update particles
+    update_particles(particles, 1.0f / context.frame_rate);
+    
+    // Render particles
+    e_craft_custom.bind_shader(shader.vertex_shader, shader.fragment_shader);
+    e_craft_custom.render_particles(context.gpu_context, particles.particles, particles.particle_count);
+    
+    // Present frame
+    e_craft_custom.present_frame(context.gpu_context);
+}

@@ -1,0 +1,129 @@
+// Inoto Build Configuration
+// Configuration for building and packaging Inoto projects
+
+struct BuildConfig {
+    string project_name;
+    string version;
+    string target_platform;
+    string output_format;
+    bool optimize;
+    bool strip_symbols;
+    string[] dependencies;
+}
+
+func get_default_config() -> BuildConfig {
+    BuildConfig config;
+    
+    config.project_name = "InotoProject";
+    config.version = "1.0.0";
+    config.target_platform = "windows-x86_64";
+    config.output_format = "exe";
+    config.optimize = true;
+    config.strip_symbols = false;
+    
+    // Core dependencies
+    config.dependencies = allocate_array(5);
+    config.dependencies[0] = "desktop-framework";
+    config.dependencies[1] = "e-craft";
+    config.dependencies[2] = "cysal-framework";
+    config.dependencies[3] = "3d-box-engine";
+    config.dependencies[4] = "nmap-module";
+    
+    return config;
+}
+
+func build_project(BuildConfig config) -> void {
+    print("Building project: ", config.project_name);
+    print("Version: ", config.version);
+    print("Target: ", config.target_platform);
+    
+    // Install dependencies
+    install_dependencies(config.dependencies);
+    
+    // Compile source files
+    compile_sources();
+    
+    // Link binaries
+    link_binaries();
+    
+    // Package output
+    package_output(config);
+}
+
+func install_dependencies(string[] dependencies) -> void {
+    for (uint32 i = 0; i < dependencies.length; i++) {
+        print("Installing dependency: ", dependencies[i]);
+        
+        // Use mexp package manager
+        string command = "mexp install " + dependencies[i];
+        execute_shell_command(command);
+    }
+}
+
+func compile_sources() -> void {
+    // Compile .ki files to .ko
+    compile_directory("src/core", "src/binary");
+    
+    // Compile other source files
+    compile_directory("src/security", "build/security");
+    compile_directory("src/ai", "build/ai");
+    compile_directory("src/ui", "build/ui");
+    compile_directory("src/network", "build/network");
+}
+
+func compile_directory(string source_dir, string output_dir) -> void {
+    // Create output directory
+    create_directory(output_dir);
+    
+    // Find all source files
+    string[] files = find_files(source_dir, "*.ki");
+    
+    // Compile each file
+    for (uint32 i = 0; i < files.length; i++) {
+        string input_file = files[i];
+        string output_file = output_dir + "/" + get_filename(input_file) + ".ko";
+        
+        print("Compiling: ", input_file, " -> ", output_file);
+        compile_file(input_file, output_file);
+    }
+}
+
+func link_binaries() -> void {
+    // Link all .ko files into final executable
+    string[] object_files = find_files("build", "*.ko");
+    
+    print("Linking ", object_files.length, " object files");
+    
+    // Link using Inoto linker
+    string output_file = "build/" + project_name + ".exe";
+    link_objects(object_files, output_file);
+}
+
+func package_output(BuildConfig config) -> void {
+    // Create final package based on output format
+    if (config.output_format == "exe") {
+        create_installer(config);
+    } else if (config.output_format == "ino") {
+        create_inoto_package(config);
+    }
+}
+
+func create_inoto_package(BuildConfig config) -> void {
+    // Create .ino package
+    string package_name = config.project_name + "-" + config.version + ".ino";
+    
+    // Create package structure
+    create_directory("dist");
+    
+    // Copy executable
+    copy_file("build/" + config.project_name + ".exe", "dist/" + config.project_name + ".exe");
+    
+    // Copy dependencies
+    copy_directory("libs", "dist/libs");
+    
+    // Create package metadata
+    create_package_metadata(config);
+    
+    // Compress into .ino file
+    compress_directory("dist", package_name);
+}

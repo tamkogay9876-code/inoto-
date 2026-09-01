@@ -1,0 +1,148 @@
+// Inoto Declarative Interface File (.ui)
+// Standard user interface structure definition (suitable for Web and Desktop)
+
+DECLARATIVE_INTERFACE {
+    version: "1.0",
+    framework: "E-craft",
+    render_mode: "NATIVE_DESKTOP"
+}
+
+WINDOW main_window {
+    title: "Inoto Development Environment",
+    width: 1200,
+    height: 800,
+    resizable: true,
+    theme: "dark"
+}
+
+LAYOUT main_layout {
+    type: "vertical",
+    spacing: 10,
+    padding: 20
+}
+
+COMPONENT header {
+    type: "container",
+    layout: "horizontal",
+    height: 60,
+    children: [
+        {
+            type: "label",
+            text: "Inoto IDE",
+            font_size: 24,
+            font_weight: "bold",
+            color: "#00ff88"
+        },
+        {
+            type: "button",
+            text: "Build",
+            action: "build_project",
+            background: "#00aa55",
+            text_color: "#ffffff"
+        },
+        {
+            type: "button",
+            text: "Run",
+            action: "run_project",
+            background: "#0055aa",
+            text_color: "#ffffff"
+        }
+    ]
+}
+
+COMPONENT editor_area {
+    type: "container",
+    layout: "horizontal",
+    flex: 1,
+    children: [
+        {
+            type: "code_editor",
+            id: "main_editor",
+            language: "inoto",
+            theme: "monokai",
+            flex: 2,
+            line_numbers: true,
+            syntax_highlighting: true
+        },
+        {
+            type: "panel",
+            id: "sidebar",
+            width: 300,
+            children: [
+                {
+                    type: "tree_view",
+                    id: "file_tree",
+                    label: "Project Files"
+                },
+                {
+                    type: "terminal",
+                    id: "output_terminal",
+                    height: 200,
+                    theme: "dark"
+                }
+            ]
+        }
+    ]
+}
+
+COMPONENT status_bar {
+    type: "container",
+    layout: "horizontal",
+    height: 30,
+    children: [
+        {
+            type: "label",
+            text: "Ready",
+            id: "status_label"
+        },
+        {
+            type: "label",
+            text: "Memory: 45%",
+            id: "memory_label"
+        },
+        {
+            type: "label",
+            text: "CPU: 12%",
+            id: "cpu_label"
+        }
+    ]
+}
+
+EVENT_HANDLERS {
+    on_build_project: {
+        action: "compile_project",
+        target: "main_editor",
+        callback: "update_status"
+    },
+    
+    on_run_project: {
+        action: "execute_build",
+        target: "output_terminal",
+        callback: "display_output"
+    },
+    
+    on_file_select: {
+        action: "load_file",
+        target: "main_editor",
+        callback: "update_editor"
+    }
+}
+
+STYLES {
+    dark_theme: {
+        background: "#1e1e1e",
+        foreground: "#d4d4d4",
+        accent: "#00ff88",
+        warning: "#ffaa00",
+        error: "#ff4444"
+    },
+    
+    monokai: {
+        background: "#272822",
+        foreground: "#f8f8f2",
+        keyword: "#f92672",
+        string: "#ae81ff",
+        comment: "#75715e",
+        function: "#a6e22e"
+    }
+}

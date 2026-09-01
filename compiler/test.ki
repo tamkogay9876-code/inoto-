@@ -1,0 +1,13 @@
+// Simple test file for Inoto compiler
+use std;
+
+func add_numbers(uint32 a, uint32 b) -> uint32 {
+    return a + b;
+}
+
+func main() -> void {
+    uint32 x = 10;
+    uint32 y = 20;
+    uint32 result = add_numbers(x, y);
+    // Would print result if we had I/O
+}

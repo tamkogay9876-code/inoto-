@@ -1,0 +1,260 @@
+// Inoto Minecraft Launcher UI
+// Declarative interface for Minecraft launcher application
+
+DECLARATIVE_INTERFACE {
+    version: "1.0",
+    framework: "E-craft",
+    render_mode: "NATIVE_DESKTOP"
+}
+
+WINDOW launcher_window {
+    title: "Inoto Minecraft Launcher",
+    width: 900,
+    height: 600,
+    resizable: false,
+    theme: "minecraft_dark"
+}
+
+LAYOUT main_layout {
+    type: "vertical",
+    spacing: 0,
+    padding: 0
+}
+
+COMPONENT header {
+    type: "container",
+    layout: "horizontal",
+    height: 80,
+    background: "#2d2d2d",
+    children: [
+        {
+            type: "image",
+            source: "assets/minecraft_logo.png",
+            width: 60,
+            height: 60,
+            margin: 10
+        },
+        {
+            type: "label",
+            text: "Inoto Minecraft Launcher",
+            font_size: 28,
+            font_weight: "bold",
+            color: "#ffffff",
+            margin_left: 20
+        }
+    ]
+}
+
+COMPONENT content_area {
+    type: "container",
+    layout: "horizontal",
+    flex: 1,
+    background: "#1a1a1a",
+    children: [
+        {
+            type: "panel",
+            id: "sidebar",
+            width: 200,
+            background: "#252525",
+            children: [
+                {
+                    type: "button",
+                    text: "Home",
+                    icon: "home",
+                    action: "show_home",
+                    style: "sidebar_button"
+                },
+                {
+                    type: "button",
+                    text: "Versions",
+                    icon: "list",
+                    action: "show_versions",
+                    style: "sidebar_button"
+                },
+                {
+                    type: "button",
+                    text: "Settings",
+                    icon: "settings",
+                    action: "show_settings",
+                    style: "sidebar_button"
+                },
+                {
+                    type: "button",
+                    text: "Logs",
+                    icon: "file",
+                    action: "show_logs",
+                    style: "sidebar_button"
+                }
+            ]
+        },
+        {
+            type: "container",
+            id: "main_content",
+            layout: "vertical",
+            flex: 1,
+            padding: 20,
+            children: [
+                {
+                    type: "label",
+                    text: "Select Version",
+                    font_size: 18,
+                    font_weight: "bold",
+                    color: "#ffffff",
+                    margin_bottom: 10
+                },
+                {
+                    type: "dropdown",
+                    id: "version_selector",
+                    options: ["1.20.4", "1.20.3", "1.20.2", "1.20.1", "1.19.4"],
+                    selected: "1.20.4",
+                    margin_bottom: 20
+                },
+                {
+                    type: "label",
+                    text: "Player Name",
+                    font_size: 14,
+                    color: "#aaaaaa",
+                    margin_bottom: 5
+                },
+                {
+                    type: "text_input",
+                    id: "player_name",
+                    text: "InotoPlayer",
+                    margin_bottom: 20
+                },
+                {
+                    type: "label",
+                    text: "Memory Allocation",
+                    font_size: 14,
+                    color: "#aaaaaa",
+                    margin_bottom: 5
+                },
+                {
+                    type: "slider",
+                    id: "memory_slider",
+                    min: 1024,
+                    max: 16384,
+                    value: 4096,
+                    step: 1024,
+                    show_value: true,
+                    unit: "MB",
+                    margin_bottom: 20
+                },
+                {
+                    type: "checkbox",
+                    id: "offline_mode",
+                    text: "Offline Mode (No Microsoft Account)",
+                    checked: true,
+                    margin_bottom: 20
+                },
+                {
+                    type: "checkbox",
+                    id: "vsync",
+                    text: "Enable VSync",
+                    checked: true,
+                    margin_bottom: 20
+                },
+                {
+                    type: "button",
+                    text: "LAUNCH MINECRAFT",
+                    action: "launch_minecraft",
+                    background: "#4caf50",
+                    text_color: "#ffffff",
+                    font_size: 16,
+                    font_weight: "bold",
+                    height: 50,
+                    width: 200
+                }
+            ]
+        }
+    ]
+}
+
+COMPONENT status_bar {
+    type: "container",
+    layout: "horizontal",
+    height: 30,
+    background: "#2d2d2d",
+    children: [
+        {
+            type: "label",
+            text: "Ready",
+            id: "status_label",
+            color: "#888888"
+        },
+        {
+            type: "label",
+            text: "Java: 17.0.8",
+            id: "java_version",
+            color: "#888888"
+        },
+        {
+            type: "label",
+            text: "Offline Mode",
+            id: "mode_label",
+            color: "#4caf50"
+        }
+    ]
+}
+
+EVENT_HANDLERS {
+    on_launch_minecraft: {
+        action: "validate_settings",
+        callback: "prepare_launch"
+    },
+    
+    on_prepare_launch: {
+        action: "download_missing_files",
+        callback: "start_game"
+    },
+    
+    on_start_game: {
+        action: "launch_java_process",
+        callback: "minimize_launcher"
+    },
+    
+    on_show_versions: {
+        action: "load_version_list",
+        target: "main_content"
+    },
+    
+    on_show_settings: {
+        action: "load_settings_panel",
+        target: "main_content"
+    }
+}
+
+STYLES {
+    minecraft_dark: {
+        background: "#1a1a1a",
+        foreground: "#ffffff",
+        accent: "#4caf50",
+        secondary: "#2d2d2d",
+        border: "#3d3d3d"
+    },
+    
+    sidebar_button: {
+        background: "#252525",
+        foreground: "#ffffff",
+        hover_background: "#3d3d3d",
+        active_background: "#4caf50",
+        border: "none",
+        padding: 15
+    }
+}
+
+ANIMATIONS {
+    button_hover: {
+        property: "background",
+        from: "#4caf50",
+        to: "#66bb6a",
+        duration: 200
+    },
+    
+    window_fade: {
+        property: "opacity",
+        from: 0,
+        to: 1,
+        duration: 300
+    }
+}

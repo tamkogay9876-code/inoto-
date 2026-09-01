@@ -1,0 +1,268 @@
+// Inoto Minecraft Launcher Application
+// Uses Minecraft Launcher Toolkit to initialize and control Minecraft Java Edition
+// Automatically sets up .minecraft directory structure, manages versions, and supports offline mode
+
+use minecraft_launcher_toolkit;
+use cysal_hal;
+use cysal_async;
+
+struct MinecraftConfig {
+    string game_directory;
+    string java_path;
+    string version;
+    uint32 memory_allocation;
+    bool offline_mode;
+    string player_name;
+}
+
+struct VersionInfo {
+    string id;
+    string type;
+    string release_time;
+    string time;
+    string main_class;
+    string[] libraries;
+}
+
+func initialize_minecraft_launcher() -> MinecraftConfig {
+    MinecraftConfig config;
+    
+    // Set up .minecraft directory structure
+    config.game_directory = setup_minecraft_directory();
+    
+    // Detect Java installation
+    config.java_path = detect_java_installation();
+    
+    // Configure default settings
+    config.version = "1.20.4";
+    config.memory_allocation = 4096; // 4GB
+    config.offline_mode = true;
+    config.player_name = "InotoPlayer";
+    
+    // Verify installation
+    verify_minecraft_installation(config);
+    
+    return config;
+}
+
+func setup_minecraft_directory() -> string {
+    // Get user home directory
+    string home_dir = get_user_home_directory();
+    string minecraft_dir = home_dir + "/.minecraft";
+    
+    // Create directory structure
+    create_directory(minecraft_dir);
+    create_directory(minecraft_dir + "/versions");
+    create_directory(minecraft_dir + "/libraries");
+    create_directory(minecraft_dir + "/assets");
+    create_directory(minecraft_dir + "/saves");
+    create_directory(minecraft_dir + "/resourcepacks");
+    create_directory(minecraft_dir + "/shaderpacks");
+    create_directory(minecraft_dir + "/options");
+    
+    // Create options.txt
+    create_options_file(minecraft_dir + "/options.txt");
+    
+    // Create launcher_profiles.json for offline mode
+    create_launcher_profiles(minecraft_dir + "/launcher_profiles.json");
+    
+    return minecraft_dir;
+}
+
+func detect_java_installation() -> string {
+    // Check for Java in common locations
+    string[] java_paths = [
+        "C:/Program Files/Java/jre-20/bin/java.exe",
+        "C:/Program Files/Java/jdk-20/bin/java.exe",
+        "C:/Program Files/Java/jre-17/bin/java.exe",
+        "C:/Program Files/Java/jdk-17/bin/java.exe",
+        "/usr/bin/java",
+        "/usr/local/bin/java"
+    ];
+    
+    for (uint32 i = 0; i < java_paths.length; i++) {
+        if (file_exists(java_paths[i])) {
+            return java_paths[i];
+        }
+    }
+    
+    // If not found, use default from PATH
+    return "java";
+}
+
+func create_options_file(string path) -> void {
+    // Create basic Minecraft options
+    string options = "version:5\n" +
+                    "autoJump:false\n" +
+                    "autoSuggestions:true\n" +
+                    "chatColors:true\n" +
+                    "chatLinks:true\n" +
+                    "chatLinksPrompt:true\n" +
+                    "difficulty:2\n" +
+                    "enableVsync:true\n" +
+                    "fov:90.0\n" +
+                    "gamemode:0\n" +
+                    "graphics:1\n" +
+                    "guiScale:2\n" +
+                    "language:en_us\n" +
+                    "mouseSensitivity:0.5\n" +
+                    "renderDistance:12\n" +
+                    "sound:0.5\n" +
+                    "theme:dark\n";
+    
+    write_file(path, options);
+}
+
+func create_launcher_profiles(string path) -> void {
+    // Create launcher profiles for offline mode
+    string profiles = "{\"profiles\":{\"InotoProfile\":{\"name\":\"InotoPlayer\",\"type\":\"custom\",\"created\":\"2026-08-31T00:00:00Z\",\"lastUsed\":\"2026-08-31T00:00:00Z\",\"gameDir\":\"~/.minecraft\",\"icon\":\"Grass\",\"lastVersionId\":\"1.20.4\",\"javaDir\":\"\",\"javaArgs\":\"-Xmx4G -Xms2G\"}},\"clientVersion\":\"2.4.1042\",\"launcherVersion\":{\"name\":\"2.4.1042\",\"format\":22}}";
+    
+    write_file(path, profiles);
+}
+
+func download_minecraft_version(MinecraftConfig config, string version) -> VersionInfo {
+    print("Downloading Minecraft version: ", version);
+    
+    // Fetch version manifest from Mojang servers
+    string manifest_url = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
+    string manifest_data = download_url(manifest_url);
+    
+    // Parse manifest and find requested version
+    VersionInfo version_info = parse_version_manifest(manifest_data, version);
+    
+    // Download version JSON
+    string version_json_url = version_info.id; // This would be the actual URL
+    string version_json = download_url(version_json_url);
+    
+    // Save version JSON
+    string version_dir = config.game_directory + "/versions/" + version;
+    create_directory(version_dir);
+    write_file(version_dir + "/" + version + ".json", version_json);
+    
+    // Download required libraries
+    download_libraries(config, version_info.libraries);
+    
+    // Download assets
+    download_assets(config, version_info);
+    
+    return version_info;
+}
+
+func download_libraries(MinecraftConfig config, string[] libraries) -> void {
+    string libs_dir = config.game_directory + "/libraries";
+    
+    for (uint32 i = 0; i < libraries.length; i++) {
+        string lib_path = libs_dir + "/" + libraries[i];
+        
+        if (!file_exists(lib_path)) {
+            print("Downloading library: ", libraries[i]);
+            
+            // Download from Mojang servers
+            string lib_url = "https://libraries.minecraft.net/" + libraries[i];
+            string lib_data = download_url(lib_url);
+            
+            // Save library
+            create_directory(get_directory(lib_path));
+            write_file(lib_path, lib_data);
+        }
+    }
+}
+
+func download_assets(MinecraftConfig config, VersionInfo version_info) -> void {
+    string assets_dir = config.game_directory + "/assets";
+    
+    // Download asset index
+    string asset_index_url = "https://resources.download.minecraft.net/" + version_info.id + ".json";
+    string asset_index = download_url(asset_index_url);
+    
+    // Save asset index
+    string index_dir = assets_dir + "/indexes/" + version_info.id;
+    create_directory(index_dir);
+    write_file(index_dir + ".json", asset_index);
+    
+    // Download required assets (would be implemented based on asset index)
+    print("Downloading assets...");
+}
+
+func launch_minecraft(MinecraftConfig config) -> void {
+    print("Launching Minecraft ", config.version, " in offline mode");
+    
+    // Build classpath
+    string classpath = build_classpath(config);
+    
+    // Build command arguments
+    string[] args = build_launch_arguments(config);
+    
+    // Launch Java process
+    hyper_pointer process = cysal_hal.create_process(
+        config.java_path,
+        args,
+        config.game_directory
+    );
+    
+    // Wait for process to complete
+    cysal_async.wait_for_process(process);
+}
+
+func build_classpath(MinecraftConfig config) -> string {
+    string classpath = "";
+    string versions_dir = config.game_directory + "/versions/" + config.version;
+    string libs_dir = config.game_directory + "/libraries";
+    
+    // Add main jar
+    classpath += versions_dir + "/" + config.version + ".jar";
+    
+    // Add libraries
+    string[] lib_files = find_files(libs_dir, "*.jar");
+    for (uint32 i = 0; i < lib_files.length; i++) {
+        classpath += ";" + lib_files[i];
+    }
+    
+    return classpath;
+}
+
+func build_launch_arguments(MinecraftConfig config) -> string[] {
+    string[] args = allocate_array(10);
+    
+    args[0] = "-Xmx" + config.memory_allocation + "M";
+    args[1] = "-Xms" + (config.memory_allocation / 2) + "M";
+    args[2] = "-Djava.library.path=" + config.game_directory + "/versions/" + config.version + "/natives";
+    args[3] = "-cp";
+    args[4] = build_classpath(config);
+    args[5] = "net.minecraft.client.main.Main";
+    args[6] = "--username";
+    args[7] = config.player_name;
+    args[8] = "--version";
+    args[9] = config.version;
+    
+    if (config.offline_mode) {
+        args[10] = "--offline";
+    }
+    
+    return args;
+}
+
+func verify_minecraft_installation(MinecraftConfig config) -> void {
+    // Check if required directories exist
+    if (!directory_exists(config.game_directory)) {
+        print("Minecraft directory not found, creating...");
+        setup_minecraft_directory();
+    }
+    
+    // Check if Java is available
+    if (!file_exists(config.java_path)) {
+        print("Java not found at: ", config.java_path);
+        print("Please install Java 17 or higher");
+        return;
+    }
+    
+    // Check if version is installed
+    string version_dir = config.game_directory + "/versions/" + config.version;
+    if (!directory_exists(version_dir)) {
+        print("Minecraft version ", config.version, " not found");
+        print("Downloading version...");
+        download_minecraft_version(config, config.version);
+    }
+    
+    print("Minecraft installation verified successfully");
+}

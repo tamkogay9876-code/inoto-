@@ -1,0 +1,205 @@
+// Inoto Minecraft Launcher Remote Server
+// Enables remote control of Minecraft launcher via web interface
+// Must be combined with launcher_ui.ui to launch web-based control interface
+
+use cysal_async;
+use cysal_packet;
+use cysal_hal;
+
+struct RemoteServerConfig {
+    uint16 port;
+    string host;
+    bool enable_authentication;
+    string api_key;
+}
+
+struct LauncherState {
+    string current_version;
+    string player_name;
+    uint32 memory_allocation;
+    bool is_running;
+    string status;
+}
+
+func initialize_remote_server(RemoteServerConfig config) -> void {
+    // Create server socket
+    hyper_pointer server_socket = cysal_hal.create_server_socket(
+        config.host, 
+        config.port, 
+        10
+    );
+    
+    // Start async server loop
+    cysal_async.start_server_loop(server_socket, handle_remote_request);
+    
+    print("Remote server started on ", config.host, ":", config.port);
+}
+
+func handle_remote_request(hyper_pointer client_socket) -> void {
+    NetworkPacket request = cysal_packet.receive_packet(client_socket);
+    
+    if (request.length == 0) {
+        cysal_hal.close_socket(client_socket);
+        return;
+    }
+    
+    // Parse request
+    string request_str = read_string(request.raw_data, request.length);
+    
+    // Check authentication
+    if (!authenticate_request(request_str)) {
+        NetworkPacket error = create_error_response(401, "Unauthorized");
+        cysal_hal.send_packet(client_socket, error);
+        cysal_hal.close_socket(client_socket);
+        return;
+    }
+    
+    // Route request
+    NetworkPacket response = route_request(request_str);
+    
+    // Send response
+    cysal_hal.send_packet(client_socket, response);
+    cysal_hal.close_socket(client_socket);
+}
+
+func authenticate_request(string request) -> bool {
+    // Check for API key in headers
+    string api_key = extract_header(request, "X-API-Key");
+    
+    if (api_key == "inoto-minecraft-secret") {
+        return true;
+    }
+    
+    return false;
+}
+
+func route_request(string request) -> NetworkPacket {
+    // Extract method and path
+    string method = extract_method(request);
+    string path = extract_path(request);
+    
+    if (method == "GET" && path == "/api/status") {
+        return get_launcher_status();
+    } else if (method == "GET" && path == "/api/versions") {
+        return get_available_versions();
+    } else if (method == "POST" && path == "/api/launch") {
+        return launch_minecraft_remote(request);
+    } else if (method == "POST" && path == "/api/configure") {
+        return configure_launcher(request);
+    } else if (method == "POST" && path == "/api/stop") {
+        return stop_minecraft();
+    }
+    
+    return create_error_response(404, "Not Found");
+}
+
+func get_launcher_status() -> NetworkPacket {
+    // Get current launcher state
+    LauncherState state = get_current_state();
+    
+    // Format as JSON
+    string json = "{\"current_version\":\"" + state.current_version + "\"," +
+                 "\"player_name\":\"" + state.player_name + "\"," +
+                 "\"memory_allocation\":" + state.memory_allocation + "," +
+                 "\"is_running\":" + state.is_running + "," +
+                 "\"status\":\"" + state.status + "\"}";
+    
+    string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" + json;
+    return create_response(response);
+}
+
+func get_available_versions() -> NetworkPacket {
+    // Return list of available Minecraft versions
+    string versions = "[\"1.20.4\",\"1.20.3\",\"1.20.2\",\"1.20.1\",\"1.19.4\",\"1.19.3\",\"1.18.2\"]";
+    
+    string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" + versions;
+    return create_response(response);
+}
+
+func launch_minecraft_remote(string request) -> NetworkPacket {
+    // Extract launch parameters from request body
+    string body = extract_body(request);
+    
+    // Parse JSON body
+    string version = extract_json_value(body, "version");
+    string player_name = extract_json_value(body, "player_name");
+    uint32 memory = extract_json_int(body, "memory");
+    
+    // Configure launcher
+    MinecraftConfig config = get_current_config();
+    config.version = version;
+    config.player_name = player_name;
+    config.memory_allocation = memory;
+    
+    // Launch Minecraft
+    launch_minecraft(config);
+    
+    string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" +
+                     "{\"status\":\"launched\",\"version\":\"" + version + "\"}";
+    return create_response(response);
+}
+
+func configure_launcher(string request) -> NetworkPacket {
+    // Extract configuration from request body
+    string body = extract_body(request);
+    
+    // Update configuration
+    string player_name = extract_json_value(body, "player_name");
+    uint32 memory = extract_json_int(body, "memory");
+    bool offline = extract_json_bool(body, "offline_mode");
+    
+    MinecraftConfig config = get_current_config();
+    config.player_name = player_name;
+    config.memory_allocation = memory;
+    config.offline_mode = offline;
+    
+    // Save configuration
+    save_config(config);
+    
+    string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" +
+                     "{\"status\":\"configured\"}";
+    return create_response(response);
+}
+
+func stop_minecraft() -> NetworkPacket {
+    // Stop running Minecraft process
+    stop_minecraft_process();
+    
+    string response = "HTTP/1.1 200 OK\nContent-Type: application/json\n\n" +
+                     "{\"status\":\"stopped\"}";
+    return create_response(response);
+}
+
+func get_current_state() -> LauncherState {
+    LauncherState state;
+    
+    // Read current configuration
+    MinecraftConfig config = get_current_config();
+    
+    state.current_version = config.version;
+    state.player_name = config.player_name;
+    state.memory_allocation = config.memory_allocation;
+    state.is_running = is_minecraft_running();
+    state.status = state.is_running ? "Running" : "Stopped";
+    
+    return state;
+}
+
+func create_response(string content) -> NetworkPacket {
+    NetworkPacket response;
+    response.raw_data = allocate_deterministic(content.length);
+    response.length = content.length;
+    response.protocol = IPPROTO_TCP;
+    
+    memory_copy(response.raw_data, content, content.length);
+    
+    return response;
+}
+
+func create_error_response(uint32 code, string message) -> NetworkPacket {
+    string error_content = "HTTP/1.1 " + code + " " + message + "\n" +
+                          "Content-Type: application/json\n\n" +
+                          "{\"error\":\"" + message + "\"}";
+    
+    return create_response(error_content);
+}
